@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DipCoin — Node Status Mockup</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f0f11;
+    color: #e4e4e7;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── topbar ── */
+  .topbar {
+    height: 44px;
+    background: #18181b;
+    border-bottom: 1px solid #27272a;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  .logo { font-size: 14px; font-weight: 600; color: #fff; letter-spacing: -0.3px; }
+  .pair {
+    font-size: 12px; color: #71717a;
+    background: #27272a; border: 1px solid #3f3f46;
+    border-radius: 6px; padding: 3px 10px; cursor: pointer;
+    transition: all 0.12s;
+  }
+  .pair.active { color: #60a5fa; border-color: #3b82f6; background: rgba(59,130,246,0.08); }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .balance { font-size: 12px; color: #52525b; }
+
+  /* ── demo controls ── */
+  .demo-bar {
+    background: #111113;
+    border-bottom: 1px solid #27272a;
+    padding: 8px 20px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .demo-label { font-size: 10px; color: #52525b; margin-right: 2px; letter-spacing: 0.3px; text-transform: uppercase; }
+  .demo-btn {
+    font-size: 11px; padding: 3px 10px;
+    border-radius: 20px; border: 1px solid #3f3f46;
+    background: #27272a; color: #a1a1aa;
+    cursor: pointer; transition: all 0.1s;
+  }
+  .demo-btn:hover { background: #3f3f46; color: #e4e4e7; }
+  .demo-btn.on { background: rgba(59,130,246,0.15); color: #60a5fa; border-color: #3b82f6; }
+  .demo-sep { width: 1px; height: 16px; background: #27272a; margin: 0 4px; }
+
+  /* ── main trading area ── */
+  .main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #3f3f46;
+    font-size: 13px;
+    position: relative;
+    overflow: hidden;
+  }
+  .grid-bg {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .main-placeholder { position: relative; z-index: 1; text-align: center; }
+  .main-placeholder p { font-size: 12px; color: #3f3f46; margin-top: 4px; }
+
+  /* ── footer ── */
+  .footer {
+    height: 36px;
+    background: #18181b;
+    border-top: 1px solid #27272a;
+    display: flex; align-items: center;
+    padding: 0 16px;
+    justify-content: space-between;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  /* ── node button ── */
+  .node-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: none; border: none; cursor: pointer;
+    padding: 4px 8px; border-radius: 6px;
+    transition: background 0.12s;
+    color: inherit;
+  }
+  .node-btn:hover { background: #27272a; }
+
+  .summary-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #22c55e;
+    transition: background 0.25s;
+    flex-shrink: 0;
+  }
+  .summary-dot.yellow { background: #eab308; }
+  .summary-dot.red { background: #ef4444; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .summary-dot.anim { animation: blink 1.5s infinite; }
+
+  .node-label { font-size: 11px; color: #71717a; }
+  .node-label.warn { color: #eab308; }
+  .node-label.err  { color: #ef4444; }
+
+  .chevron { font-size: 10px; color: #52525b; transition: transform 0.15s; }
+  .chevron.open { transform: rotate(180deg); }
+
+  /* ── panel ── */
+  .panel {
+    position: absolute; bottom: 40px; left: 12px;
+    width: 240px;
+    background: #1c1c1f;
+    border: 1px solid #2e2e33;
+    border-radius: 12px;
+    padding: 10px 0 8px;
+    display: none;
+    z-index: 100;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .panel.open { display: block; }
+
+  .panel-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 14px;
+    cursor: default;
+    transition: background 0.1s;
+  }
+  .panel-row:hover { background: #27272a; }
+  .panel-row-left { display: flex; align-items: center; gap: 9px; }
+
+  .row-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    flex-shrink: 0; transition: background 0.2s;
+  }
+  .row-dot.green  { background: #22c55e; }
+  .row-dot.yellow { background: #eab308; }
+  .row-dot.red    { background: #ef4444; }
+  .row-dot.gray   { background: #3f3f46; }
+  .row-dot.anim   { animation: blink 1.5s infinite; }
+
+  .row-name { font-size: 13px; color: #e4e4e7; }
+
+  .badge {
+    font-size: 10px; padding: 2px 8px;
+    border-radius: 20px; font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge.green   { background: rgba(34,197,94,0.12);  color: #4ade80; }
+  .badge.yellow  { background: rgba(234,179,8,0.12);  color: #facc15; }
+  .badge.red     { background: rgba(239,68,68,0.12);  color: #f87171; }
+  .badge.gray    { background: #27272a; color: #71717a; border: 1px solid #3f3f46; }
+
+  .panel-sep { height: 1px; background: #27272a; margin: 5px 0; }
+
+  .panel-foot {
+    font-size: 10px; color: #52525b;
+    text-align: center; padding-top: 6px;
+    padding-bottom: 2px;
+  }
+
+  /* ── footer right ── */
+  .footer-right { display: flex; align-items: center; gap: 12px; }
+  .footer-tag { font-size: 11px; color: #3f3f46; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="logo">DipCoin</span>
+  <span class="pair active">BTC-PERP</span>
+  <span class="pair">ETH-PERP</span>
+  <span class="pair">SOL-PERP</span>
+  <div class="topbar-right">
+    <span class="balance">0.00 USDC</span>
+  </div>
+</div>
+
+<div class="demo-bar">
+  <span class="demo-label">Sui</span>
+  <button class="demo-btn on" onclick="set('sui','normal',this)">Normal</button>
+  <button class="demo-btn"    onclick="set('sui','degraded',this)">Degraded</button>
+  <button class="demo-btn"    onclick="set('sui','down',this)">Down</button>
+  <div class="demo-sep"></div>
+  <span class="demo-label">Solana</span>
+  <button class="demo-btn on" onclick="set('sol','normal',this)">Normal</button>
+  <button class="demo-btn"    onclick="set('sol','degraded',this)">Degraded</button>
+  <button class="demo-btn"    onclick="set('sol','down',this)">Down</button>
+  <div class="demo-sep"></div>
+  <span class="demo-label">Network</span>
+  <button class="demo-btn on" onclick="set('net','normal',this)">Connected</button>
+  <button class="demo-btn"    onclick="set('net','down',this)">Disconnected</button>
+</div>
+
+<div class="main">
+  <div class="grid-bg"></div>
+  <div class="main-placeholder">
+    <div style="font-size:13px;color:#3f3f46;">Trading chart area</div>
+    <p>Switch states above to test the Node status panel</p>
+  </div>
+</div>
+
+<div class="footer">
+  <button class="node-btn" id="nodeBtn" onclick="togglePanel()">
+    <div class="summary-dot" id="summaryDot"></div>
+    <span class="node-label" id="summaryLabel">System normal</span>
+    <span class="chevron" id="chevron">&#8964;</span>
+  </button>
+
+  <div class="panel" id="panel">
+    <div class="panel-row">
+      <div class="panel-row-left">
+        <div class="row-dot green" id="netDot"></div>
+        <span class="row-name">Network</span>
+      </div>
+      <span class="badge green" id="netBadge">Connected</span>
+    </div>
+
+    <div class="panel-sep"></div>
+
+    <div class="panel-row">
+      <div class="panel-row-left">
+        <div class="row-dot green" id="suiDot"></div>
+        <span class="row-name">Sui</span>
+      </div>
+      <span class="badge green" id="suiBadge">Normal</span>
+    </div>
+
+    <div class="panel-row">
+      <div class="panel-row-left">
+        <div class="row-dot green" id="solDot"></div>
+        <span class="row-name">Solana</span>
+      </div>
+      <span class="badge green" id="solBadge">Normal</span>
+    </div>
+
+    <div class="panel-sep"></div>
+    <div class="panel-foot" id="panelFoot">All systems operational</div>
+  </div>
+
+  <div class="footer-right">
+    <span class="footer-tag">Node Status Mockup · DipCoin</span>
+  </div>
+</div>
+
+<script>
+const S = { sui: 'normal', sol: 'normal', net: 'normal' };
+let panelOpen = false;
+
+function worst() {
+  if (S.net === 'down') return 'down';
+  if (S.sui === 'down') return 'down';
+  if (S.sui === 'degraded' || S.sol === 'down' || S.sol === 'degraded') return 'degraded';
+  return 'normal';
+}
+
+const dotColor  = { normal: 'green', degraded: 'yellow', down: 'red' };
+const badgeText = { normal: 'Normal', degraded: 'Degraded', down: 'Down' };
+
+function update() {
+  const w = worst();
+
+  // summary dot
+  const sd = document.getElementById('summaryDot');
+  sd.className = 'summary-dot ' + dotColor[w] + (w !== 'normal' ? ' anim' : '');
+
+  // summary label
+  const sl = document.getElementById('summaryLabel');
+  const labelMap = {
+    net_down:      'Network disconnected',
+    sui_down:      'Trading unavailable',
+    sui_degraded:  'Settlement degraded',
+    sol_down:      'Solana unavailable',
+    sol_degraded:  'Solana degraded',
+    ok:            'System normal',
+  };
+  let key = 'ok';
+  if (S.net === 'down')          key = 'net_down';
+  else if (S.sui === 'down')     key = 'sui_down';
+  else if (S.sui === 'degraded') key = 'sui_degraded';
+  else if (S.sol === 'down')     key = 'sol_down';
+  else if (S.sol === 'degraded') key = 'sol_degraded';
+  sl.textContent = labelMap[key];
+  sl.className = 'node-label' + (w === 'down' ? ' err' : w === 'degraded' ? ' warn' : '');
+
+  // network row
+  const nd = document.getElementById('netDot');
+  const nb = document.getElementById('netBadge');
+  if (S.net === 'down') {
+    nd.className = 'row-dot red anim';
+    nb.className = 'badge red'; nb.textContent = 'Disconnected';
+  } else {
+    nd.className = 'row-dot green';
+    nb.className = 'badge green'; nb.textContent = 'Connected';
+  }
+
+  // sui row
+  const sd2 = document.getElementById('suiDot');
+  const sb  = document.getElementById('suiBadge');
+  if (S.net === 'down') {
+    sd2.className = 'row-dot gray';
+    sb.className = 'badge gray'; sb.textContent = 'Unknown';
+  } else {
+    sd2.className = 'row-dot ' + dotColor[S.sui] + (S.sui !== 'normal' ? ' anim' : '');
+    sb.className  = 'badge ' + dotColor[S.sui];
+    sb.textContent = badgeText[S.sui];
+  }
+
+  // sol row — Sui down → Blocked
+  const sod = document.getElementById('solDot');
+  const sob = document.getElementById('solBadge');
+  if (S.net === 'down') {
+    sod.className = 'row-dot gray';
+    sob.className = 'badge gray'; sob.textContent = 'Unknown';
+  } else if (S.sui === 'down') {
+    sod.className = 'row-dot red anim';
+    sob.className = 'badge red'; sob.textContent = 'Blocked';
+  } else {
+    sod.className = 'row-dot ' + dotColor[S.sol] + (S.sol !== 'normal' ? ' anim' : '');
+    sob.className  = 'badge ' + dotColor[S.sol];
+    sob.textContent = badgeText[S.sol];
+  }
+
+  // panel footer text
+  const pf = document.getElementById('panelFoot');
+  if (w === 'normal')    pf.textContent = 'All systems operational';
+  else if (w === 'degraded') pf.textContent = 'Some services degraded';
+  else                   pf.textContent = 'Service disruption detected';
+}
+
+function set(chain, status, btn) {
+  S[chain] = status;
+  btn.closest('.demo-bar').querySelectorAll('.demo-btn').forEach(b => {
+    if (b.closest('.demo-bar') === btn.closest('.demo-bar')) {
+      // only reset siblings in same group
+    }
+  });
+  // reset siblings
+  const allBtns = document.querySelectorAll('.demo-btn');
+  const groups = { sui: [], sol: [], net: [] };
+  allBtns.forEach(b => {
+    const oc = b.getAttribute('onclick') || '';
+    if (oc.includes("'sui'")) groups.sui.push(b);
+    else if (oc.includes("'sol'")) groups.sol.push(b);
+    else if (oc.includes("'net'")) groups.net.push(b);
+  });
+  groups[chain].forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  update();
+}
+
+function togglePanel() {
+  panelOpen = !panelOpen;
+  document.getElementById('panel').classList.toggle('open', panelOpen);
+  document.getElementById('chevron').classList.toggle('open', panelOpen);
+}
+
+document.addEventListener('click', e => {
+  if (!document.getElementById('nodeBtn').contains(e.target) &&
+      !document.getElementById('panel').contains(e.target)) {
+    panelOpen = false;
+    document.getElementById('panel').classList.remove('open');
+    document.getElementById('chevron').classList.remove('open');
+  }
+});
+
+update();
+</script>
+</body>
+</html>
