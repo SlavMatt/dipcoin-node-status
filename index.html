@@ -180,12 +180,9 @@
         <tbody>
           <tr data-row="1"><td class="rn">1</td><td>断开</td><td>任意</td><td>任意</td><td>🔴 Disconnected</td><td>⚫ Unknown</td><td>⚫ Unknown</td><td>Network disconnected</td></tr>
           <tr data-row="2"><td class="rn">2</td><td>正常</td><td>Down</td><td>任意</td><td>🟢 Connected</td><td>🔴 Down</td><td>🔴 Affected</td><td>Sui network outage</td></tr>
-          <tr data-row="3"><td class="rn">3</td><td>正常</td><td>Degraded</td><td>Normal</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟢 Normal</td><td>Trading may be affected</td></tr>
-          <tr data-row="4"><td class="rn">4</td><td>正常</td><td>Degraded</td><td>Degraded</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟡 Degraded</td><td>Trading may be affected</td></tr>
-          <tr data-row="5"><td class="rn">5</td><td>正常</td><td>Degraded</td><td>Down</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🔴 Down</td><td>Trading may be affected</td></tr>
-          <tr data-row="6"><td class="rn">6</td><td>正常</td><td>Normal</td><td>Normal</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟢 Normal</td><td>Trading available</td></tr>
-          <tr data-row="7"><td class="rn">7</td><td>正常</td><td>Normal</td><td>Degraded</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟡 Degraded</td><td>Trading may be affected</td></tr>
-          <tr data-row="8"><td class="rn">8</td><td>正常</td><td>Normal</td><td>Down</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🔴 Down</td><td>Trading may be affected</td></tr>
+          <tr data-row="3"><td class="rn">3</td><td>正常</td><td>Degraded</td><td>Normal / Down</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟢/🔴</td><td>Trading may be affected</td></tr>
+          <tr data-row="4"><td class="rn">4</td><td>正常</td><td>Normal</td><td>Normal</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟢 Normal</td><td>Trading available</td></tr>
+          <tr data-row="5"><td class="rn">5</td><td>正常</td><td>Normal</td><td>Down</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🔴 Down</td><td>Trading may be affected</td></tr>
         </tbody>
       </table>
     </div>
@@ -233,27 +230,27 @@
 const S = { sui: 'normal', sol: 'normal', net: 'normal' };
 let panelOpen = false;
 
-// Resolve which row (1-8) is currently active
+// Sol degraded = Normal for display; only Normal / Down shown to user
+function solDisplay() { return S.sol === 'down' ? 'down' : 'normal'; }
+
+// Resolve which row (1-5) is currently active
 function activeRow() {
-  if (S.net === 'down') return 1;
-  if (S.sui === 'down') return 2;
-  if (S.sui === 'degraded' && S.sol === 'normal')    return 3;
-  if (S.sui === 'degraded' && S.sol === 'degraded')  return 4;
-  if (S.sui === 'degraded' && S.sol === 'down')      return 5;
-  if (S.sui === 'normal'   && S.sol === 'normal')    return 6;
-  if (S.sui === 'normal'   && S.sol === 'degraded')  return 7;
-  if (S.sui === 'normal'   && S.sol === 'down')      return 8;
-  return 6;
+  if (S.net === 'down')                                   return 1;
+  if (S.sui === 'down')                                   return 2;
+  if (S.sui === 'degraded')                               return 3;
+  if (S.sui === 'normal' && solDisplay() === 'normal')    return 4;
+  if (S.sui === 'normal' && solDisplay() === 'down')      return 5;
+  return 4;
 }
 
 // dot color helper
 const dc = { normal: 'green', degraded: 'yellow', down: 'red' };
 const bt = { normal: 'Normal', degraded: 'Degraded', down: 'Down' };
 
-// summary dot color (worst case)
+// summary dot color — sol degraded no longer triggers yellow
 function summaryColor() {
   if (S.net === 'down' || S.sui === 'down') return 'red';
-  if (S.sui === 'degraded' || S.sol === 'down' || S.sol === 'degraded') return 'yellow';
+  if (S.sui === 'degraded' || S.sol === 'down') return 'yellow';
   return 'green';
 }
 
@@ -270,11 +267,8 @@ function update() {
     1: 'Network disconnected',
     2: 'Sui network outage',
     3: 'Trading may be affected',
-    4: 'Trading may be affected',
+    4: 'Trading available',
     5: 'Trading may be affected',
-    6: 'Trading available',
-    7: 'Trading may be affected',
-    8: 'Trading may be affected',
   };
   const sl = document.getElementById('summaryLabel');
   sl.textContent = labels[row];
@@ -302,7 +296,7 @@ function update() {
     suiB.className = 'badge ' + dc[S.sui]; suiB.textContent = bt[S.sui];
   }
 
-  // Solana row — rule: Sui Down → Blocked regardless of Sol state
+  // Solana row — only Normal / Down shown; Degraded treated as Normal
   const solD = document.getElementById('solDot');
   const solB = document.getElementById('solBadge');
   if (S.net === 'down') {
@@ -312,8 +306,9 @@ function update() {
     solD.className = 'row-dot red anim';
     solB.className = 'badge red'; solB.textContent = 'Affected';
   } else {
-    solD.className = 'row-dot ' + dc[S.sol] + (S.sol !== 'normal' ? ' anim' : '');
-    solB.className = 'badge ' + dc[S.sol]; solB.textContent = bt[S.sol];
+    const sd = solDisplay();
+    solD.className = 'row-dot ' + dc[sd] + (sd !== 'normal' ? ' anim' : '');
+    solB.className = 'badge ' + dc[sd]; solB.textContent = sd === 'down' ? 'Down' : 'Normal';
   }
 
   // panel footer
