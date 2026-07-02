@@ -179,13 +179,13 @@
         </thead>
         <tbody>
           <tr data-row="1"><td class="rn">1</td><td>断开</td><td>任意</td><td>任意</td><td>🔴 Disconnected</td><td>⚫ Unknown</td><td>⚫ Unknown</td><td>Network disconnected</td></tr>
-          <tr data-row="2"><td class="rn">2</td><td>正常</td><td>Down</td><td>任意</td><td>🟢 Connected</td><td>🔴 Down</td><td>🔴 Blocked</td><td>Trading unavailable</td></tr>
-          <tr data-row="3"><td class="rn">3</td><td>正常</td><td>Degraded</td><td>Normal</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟢 Normal</td><td>Settlement degraded</td></tr>
-          <tr data-row="4"><td class="rn">4</td><td>正常</td><td>Degraded</td><td>Degraded</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟡 Degraded</td><td>Settlement degraded</td></tr>
-          <tr data-row="5"><td class="rn">5</td><td>正常</td><td>Degraded</td><td>Down</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🔴 Down</td><td>Settlement degraded</td></tr>
-          <tr data-row="6"><td class="rn">6</td><td>正常</td><td>Normal</td><td>Normal</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟢 Normal</td><td>System normal</td></tr>
-          <tr data-row="7"><td class="rn">7</td><td>正常</td><td>Normal</td><td>Degraded</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟡 Degraded</td><td>Solana degraded</td></tr>
-          <tr data-row="8"><td class="rn">8</td><td>正常</td><td>Normal</td><td>Down</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🔴 Down</td><td>Solana unavailable</td></tr>
+          <tr data-row="2"><td class="rn">2</td><td>正常</td><td>Down</td><td>任意</td><td>🟢 Connected</td><td>🔴 Down</td><td>🔴 Affected</td><td>Sui network outage</td></tr>
+          <tr data-row="3"><td class="rn">3</td><td>正常</td><td>Degraded</td><td>Normal</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟢 Normal</td><td>Trading may be affected</td></tr>
+          <tr data-row="4"><td class="rn">4</td><td>正常</td><td>Degraded</td><td>Degraded</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟡 Degraded</td><td>Trading may be affected</td></tr>
+          <tr data-row="5"><td class="rn">5</td><td>正常</td><td>Degraded</td><td>Down</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🔴 Down</td><td>Trading may be affected</td></tr>
+          <tr data-row="6"><td class="rn">6</td><td>正常</td><td>Normal</td><td>Normal</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟢 Normal</td><td>Trading available</td></tr>
+          <tr data-row="7"><td class="rn">7</td><td>正常</td><td>Normal</td><td>Degraded</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟡 Degraded</td><td>Trading may be affected</td></tr>
+          <tr data-row="8"><td class="rn">8</td><td>正常</td><td>Normal</td><td>Down</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🔴 Down</td><td>Trading may be affected</td></tr>
         </tbody>
       </table>
     </div>
@@ -268,13 +268,13 @@ function update() {
   // summary label & color
   const labels = {
     1: 'Network disconnected',
-    2: 'Trading unavailable',
-    3: 'Settlement degraded',
-    4: 'Settlement degraded',
-    5: 'Settlement degraded',
-    6: 'System normal',
-    7: 'Solana degraded',
-    8: 'Solana unavailable',
+    2: 'Sui network outage',
+    3: 'Trading may be affected',
+    4: 'Trading may be affected',
+    5: 'Trading may be affected',
+    6: 'Trading available',
+    7: 'Trading may be affected',
+    8: 'Trading may be affected',
   };
   const sl = document.getElementById('summaryLabel');
   sl.textContent = labels[row];
@@ -310,14 +310,14 @@ function update() {
     solB.className = 'badge gray'; solB.textContent = 'Unknown';
   } else if (S.sui === 'down') {
     solD.className = 'row-dot red anim';
-    solB.className = 'badge red'; solB.textContent = 'Blocked';
+    solB.className = 'badge red'; solB.textContent = 'Affected';
   } else {
     solD.className = 'row-dot ' + dc[S.sol] + (S.sol !== 'normal' ? ' anim' : '');
     solB.className = 'badge ' + dc[S.sol]; solB.textContent = bt[S.sol];
   }
 
   // panel footer
-  const foot = { red: 'Service disruption detected', yellow: 'Some services degraded', green: 'All systems operational' };
+  const foot = { red: 'Blockchain outage detected', yellow: 'Trading may be affected', green: 'All systems operational' };
   document.getElementById('panelFoot').textContent = foot[sc];
 
   // highlight active row in reference table
