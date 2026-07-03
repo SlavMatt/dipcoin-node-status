@@ -163,17 +163,17 @@
   <button class="demo-btn on" data-group="net" data-val="normal"    onclick="set('net','normal',this)">Connected</button>
   <button class="demo-btn"    data-group="net" data-val="down"      onclick="set('net','down',this)">Disconnected</button>
   <div class="demo-sep"></div>
-  <span class="demo-label">Wallet</span>
-  <button class="demo-btn wallet-btn on" data-wallet="sui" title="Sui wallet — always connected (settlement chain)" style="cursor:default;opacity:0.5">Sui ✓</button>
-  <button class="demo-btn wallet-btn"    data-wallet="sol" onclick="toggleWallet('sol',this)">Sol</button>
-  <button class="demo-btn wallet-btn"    data-wallet="evm" onclick="toggleWallet('evm',this)">EVM (Arb)</button>
+  <span class="demo-label">当前钱包</span>
+  <button class="demo-btn on" data-group="wallet" onclick="setWallet('sui',this)">Sui</button>
+  <button class="demo-btn"    data-group="wallet" onclick="setWallet('sol',this)">Sol</button>
+  <button class="demo-btn"    data-group="wallet" onclick="setWallet('evm',this)">EVM (Arb)</button>
 </div>
 
 <div class="main">
   <div class="grid-bg"></div>
   <div class="main-inner">
     <div style="font-size:12px;color:#3f3f46">Trading chart area</div>
-    <p>Switch states above · click the footer button to open Node panel</p>
+    <p>Set chain states · select active wallet · click footer button to open Node panel</p>
 
     <div class="ref-table-wrap" style="margin-top:24px;">
       <div class="ref-table-title">State logic reference — highlighted row = current state</div>
@@ -181,18 +181,19 @@
         <thead>
           <tr>
             <th class="rn">#</th>
-            <th>Network</th><th>Sui</th><th>Solana</th>
-            <th>Network行</th><th>Sui行</th><th>Solana行</th><th>NODE文案</th>
+            <th>Network</th><th>Sui</th><th>当前链</th>
+            <th>Network行</th><th>Sui行</th><th>当前链行 †</th><th>NODE文案</th>
           </tr>
         </thead>
         <tbody>
           <tr data-row="1"><td class="rn">1</td><td>断开</td><td>任意</td><td>任意</td><td>🔴 Disconnected</td><td>⚫ Unknown</td><td>⚫ Unknown</td><td>Network disconnected</td></tr>
           <tr data-row="2"><td class="rn">2</td><td>正常</td><td>Down</td><td>任意</td><td>🟢 Connected</td><td>🔴 Down</td><td>🔴 Affected</td><td>Sui network outage</td></tr>
           <tr data-row="3"><td class="rn">3</td><td>正常</td><td>Degraded</td><td>Normal / Down</td><td>🟢 Connected</td><td>🟡 Degraded</td><td>🟢/🔴</td><td>Blockchain unstable</td></tr>
-          <tr data-row="4"><td class="rn">4</td><td>正常</td><td>Normal</td><td>Normal</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟢 Normal</td><td>Trading normal</td></tr>
+          <tr data-row="4"><td class="rn">4</td><td>正常</td><td>Normal</td><td>Normal / —</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🟢 Normal / 不显示</td><td>Trading normal</td></tr>
           <tr data-row="5"><td class="rn">5</td><td>正常</td><td>Normal</td><td>Down</td><td>🟢 Connected</td><td>🟢 Normal</td><td>🔴 Down</td><td>Blockchain unstable</td></tr>
         </tbody>
       </table>
+      <div style="font-size:10px;color:#52525b;padding:6px 10px">† 当前链行 = Sui 钱包时不显示；Sol/EVM 钱包时显示对应链行。Row 5 仅在非 Sui 钱包且对应链 Down 时触发。</div>
     </div>
   </div>
 </div>
@@ -243,29 +244,29 @@
 
 <script>
 const S = { sui: 'normal', sol: 'normal', evm: 'normal', net: 'normal' };
-const W = { sui: true, sol: false, evm: false }; // which wallets are connected
+let activeWallet = 'sui'; // 'sui' | 'sol' | 'evm' — 当前连接钱包的链
 let panelOpen = false;
 
 const dc = { normal: 'green', degraded: 'yellow', down: 'red' };
 const bt = { normal: 'Normal', degraded: 'Degraded', down: 'Down' };
 
+function extChainDown() {
+  if (activeWallet === 'sol') return S.sol === 'down';
+  if (activeWallet === 'evm') return S.evm === 'down';
+  return false; // Sui wallet: no extra chain to check
+}
+
 function activeRow() {
-  if (S.net === 'down')          return 1;
-  if (S.sui === 'down')          return 2;
-  if (S.sui === 'degraded')      return 3;
-  // Sol/EVM Down only meaningful when wallet is connected
-  const solDown = W.sol && S.sol === 'down';
-  const evmDown = W.evm && S.evm === 'down';
-  if (S.sui === 'normal' && !solDown && !evmDown) return 4;
-  if (S.sui === 'normal' && (solDown || evmDown))  return 5;
+  if (S.net === 'down')     return 1;
+  if (S.sui === 'down')     return 2;
+  if (S.sui === 'degraded') return 3;
+  if (S.sui === 'normal' && extChainDown()) return 5;
   return 4;
 }
 
 function summaryColor() {
   if (S.net === 'down' || S.sui === 'down') return 'red';
-  if (S.sui === 'degraded') return 'yellow';
-  if (W.sol && S.sol === 'down') return 'yellow';
-  if (W.evm && S.evm === 'down') return 'yellow';
+  if (S.sui === 'degraded' || extChainDown()) return 'yellow';
   return 'green';
 }
 
@@ -300,10 +301,10 @@ function update() {
     suiB.className = 'badge ' + dc[S.sui]; suiB.textContent = bt[S.sui];
   }
 
-  // Solana row — only visible when Sol wallet connected
+  // Solana row — visible only when active wallet is Sol
   const solRow = document.getElementById('solRow');
-  solRow.style.display = W.sol ? '' : 'none';
-  if (W.sol) {
+  solRow.style.display = activeWallet === 'sol' ? '' : 'none';
+  if (activeWallet === 'sol') {
     const solD = document.getElementById('solDot'), solB = document.getElementById('solBadge');
     if (S.net === 'down') {
       solD.className = 'row-dot gray'; solB.className = 'badge gray'; solB.textContent = 'Unknown';
@@ -316,13 +317,15 @@ function update() {
     }
   }
 
-  // EVM (Arbitrum) row — only visible when EVM wallet connected
+  // EVM (Arbitrum) row — visible only when active wallet is EVM
   const evmRow = document.getElementById('evmRow');
-  evmRow.style.display = W.evm ? '' : 'none';
-  if (W.evm) {
+  evmRow.style.display = activeWallet === 'evm' ? '' : 'none';
+  if (activeWallet === 'evm') {
     const evmD = document.getElementById('evmDot'), evmB = document.getElementById('evmBadge');
     if (S.net === 'down') {
       evmD.className = 'row-dot gray'; evmB.className = 'badge gray'; evmB.textContent = 'Unknown';
+    } else if (S.sui === 'down') {
+      evmD.className = 'row-dot red anim'; evmB.className = 'badge red'; evmB.textContent = 'Affected';
     } else {
       const c = S.evm === 'down' ? 'down' : 'normal';
       evmD.className = 'row-dot ' + dc[c] + (c !== 'normal' ? ' anim' : '');
@@ -347,9 +350,10 @@ function set(chain, val, btn) {
   update();
 }
 
-function toggleWallet(chain, btn) {
-  W[chain] = !W[chain];
-  btn.classList.toggle('on', W[chain]);
+function setWallet(val, btn) {
+  activeWallet = val;
+  document.querySelectorAll('[data-group="wallet"]').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
   update();
 }
 
