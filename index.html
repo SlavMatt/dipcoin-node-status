@@ -153,12 +153,20 @@
   <div class="demo-sep"></div>
   <span class="demo-label">Solana</span>
   <button class="demo-btn on" data-group="sol" data-val="normal"    onclick="set('sol','normal',this)">Normal</button>
-  <button class="demo-btn"    data-group="sol" data-val="degraded"  onclick="set('sol','degraded',this)">Degraded</button>
   <button class="demo-btn"    data-group="sol" data-val="down"      onclick="set('sol','down',this)">Down</button>
+  <div class="demo-sep"></div>
+  <span class="demo-label">EVM (Arb)</span>
+  <button class="demo-btn on" data-group="evm" data-val="normal"    onclick="set('evm','normal',this)">Normal</button>
+  <button class="demo-btn"    data-group="evm" data-val="down"      onclick="set('evm','down',this)">Down</button>
   <div class="demo-sep"></div>
   <span class="demo-label">Network</span>
   <button class="demo-btn on" data-group="net" data-val="normal"    onclick="set('net','normal',this)">Connected</button>
   <button class="demo-btn"    data-group="net" data-val="down"      onclick="set('net','down',this)">Disconnected</button>
+  <div class="demo-sep"></div>
+  <span class="demo-label">Wallet</span>
+  <button class="demo-btn wallet-btn on" data-wallet="sui" title="Sui wallet — always connected (settlement chain)" style="cursor:default;opacity:0.5">Sui ✓</button>
+  <button class="demo-btn wallet-btn"    data-wallet="sol" onclick="toggleWallet('sol',this)">Sol</button>
+  <button class="demo-btn wallet-btn"    data-wallet="evm" onclick="toggleWallet('evm',this)">EVM (Arb)</button>
 </div>
 
 <div class="main">
@@ -212,12 +220,19 @@
       </div>
       <span class="badge green" id="suiBadge">Normal</span>
     </div>
-    <div class="panel-row">
+    <div class="panel-row" id="solRow" style="display:none">
       <div class="panel-row-left">
         <div class="row-dot green" id="solDot"></div>
         <span class="row-name">Solana</span>
       </div>
       <span class="badge green" id="solBadge">Normal</span>
+    </div>
+    <div class="panel-row" id="evmRow" style="display:none">
+      <div class="panel-row-left">
+        <div class="row-dot green" id="evmDot"></div>
+        <span class="row-name">Arbitrum</span>
+      </div>
+      <span class="badge green" id="evmBadge">Normal</span>
     </div>
     <div class="panel-sep"></div>
     <div class="panel-foot" id="panelFoot">All systems operational</div>
@@ -227,30 +242,30 @@
 </div>
 
 <script>
-const S = { sui: 'normal', sol: 'normal', net: 'normal' };
+const S = { sui: 'normal', sol: 'normal', evm: 'normal', net: 'normal' };
+const W = { sui: true, sol: false, evm: false }; // which wallets are connected
 let panelOpen = false;
 
-// Sol degraded = Normal for display; only Normal / Down shown to user
-function solDisplay() { return S.sol === 'down' ? 'down' : 'normal'; }
-
-// Resolve which row (1-5) is currently active
-function activeRow() {
-  if (S.net === 'down')                                   return 1;
-  if (S.sui === 'down')                                   return 2;
-  if (S.sui === 'degraded')                               return 3;
-  if (S.sui === 'normal' && solDisplay() === 'normal')    return 4;
-  if (S.sui === 'normal' && solDisplay() === 'down')      return 5;
-  return 4;
-}
-
-// dot color helper
 const dc = { normal: 'green', degraded: 'yellow', down: 'red' };
 const bt = { normal: 'Normal', degraded: 'Degraded', down: 'Down' };
 
-// summary dot color — sol degraded no longer triggers yellow
+function activeRow() {
+  if (S.net === 'down')          return 1;
+  if (S.sui === 'down')          return 2;
+  if (S.sui === 'degraded')      return 3;
+  // Sol/EVM Down only meaningful when wallet is connected
+  const solDown = W.sol && S.sol === 'down';
+  const evmDown = W.evm && S.evm === 'down';
+  if (S.sui === 'normal' && !solDown && !evmDown) return 4;
+  if (S.sui === 'normal' && (solDown || evmDown))  return 5;
+  return 4;
+}
+
 function summaryColor() {
   if (S.net === 'down' || S.sui === 'down') return 'red';
-  if (S.sui === 'degraded' || S.sol === 'down') return 'yellow';
+  if (S.sui === 'degraded') return 'yellow';
+  if (W.sol && S.sol === 'down') return 'yellow';
+  if (W.evm && S.evm === 'down') return 'yellow';
   return 'green';
 }
 
@@ -262,53 +277,57 @@ function update() {
   const sd = document.getElementById('summaryDot');
   sd.className = 'summary-dot ' + sc + (sc !== 'green' ? ' anim' : '');
 
-  // summary label & color
-  const labels = {
-    1: 'Network disconnected',
-    2: 'Sui network outage',
-    3: 'Blockchain unstable',
-    4: 'Trading normal',
-    5: 'Blockchain unstable',
-  };
+  // summary label
+  const labels = { 1: 'Network disconnected', 2: 'Sui network outage', 3: 'Blockchain unstable', 4: 'Trading normal', 5: 'Blockchain unstable' };
   const sl = document.getElementById('summaryLabel');
   sl.textContent = labels[row];
   sl.className = 'node-label' + (sc === 'red' ? ' err' : sc === 'yellow' ? ' warn' : '');
 
   // Network row
-  const nd = document.getElementById('netDot');
-  const nb = document.getElementById('netBadge');
+  const nd = document.getElementById('netDot'), nb = document.getElementById('netBadge');
   if (S.net === 'down') {
-    nd.className = 'row-dot red anim';
-    nb.className = 'badge red'; nb.textContent = 'Disconnected';
+    nd.className = 'row-dot red anim'; nb.className = 'badge red'; nb.textContent = 'Disconnected';
   } else {
-    nd.className = 'row-dot green';
-    nb.className = 'badge green'; nb.textContent = 'Connected';
+    nd.className = 'row-dot green'; nb.className = 'badge green'; nb.textContent = 'Connected';
   }
 
-  // Sui row
-  const suiD = document.getElementById('suiDot');
-  const suiB = document.getElementById('suiBadge');
+  // Sui row — always visible
+  const suiD = document.getElementById('suiDot'), suiB = document.getElementById('suiBadge');
   if (S.net === 'down') {
-    suiD.className = 'row-dot gray';
-    suiB.className = 'badge gray'; suiB.textContent = 'Unknown';
+    suiD.className = 'row-dot gray'; suiB.className = 'badge gray'; suiB.textContent = 'Unknown';
   } else {
     suiD.className = 'row-dot ' + dc[S.sui] + (S.sui !== 'normal' ? ' anim' : '');
     suiB.className = 'badge ' + dc[S.sui]; suiB.textContent = bt[S.sui];
   }
 
-  // Solana row — only Normal / Down shown; Degraded treated as Normal
-  const solD = document.getElementById('solDot');
-  const solB = document.getElementById('solBadge');
-  if (S.net === 'down') {
-    solD.className = 'row-dot gray';
-    solB.className = 'badge gray'; solB.textContent = 'Unknown';
-  } else if (S.sui === 'down') {
-    solD.className = 'row-dot red anim';
-    solB.className = 'badge red'; solB.textContent = 'Affected';
-  } else {
-    const sd = solDisplay();
-    solD.className = 'row-dot ' + dc[sd] + (sd !== 'normal' ? ' anim' : '');
-    solB.className = 'badge ' + dc[sd]; solB.textContent = sd === 'down' ? 'Down' : 'Normal';
+  // Solana row — only visible when Sol wallet connected
+  const solRow = document.getElementById('solRow');
+  solRow.style.display = W.sol ? '' : 'none';
+  if (W.sol) {
+    const solD = document.getElementById('solDot'), solB = document.getElementById('solBadge');
+    if (S.net === 'down') {
+      solD.className = 'row-dot gray'; solB.className = 'badge gray'; solB.textContent = 'Unknown';
+    } else if (S.sui === 'down') {
+      solD.className = 'row-dot red anim'; solB.className = 'badge red'; solB.textContent = 'Affected';
+    } else {
+      const c = S.sol === 'down' ? 'down' : 'normal';
+      solD.className = 'row-dot ' + dc[c] + (c !== 'normal' ? ' anim' : '');
+      solB.className = 'badge ' + dc[c]; solB.textContent = c === 'down' ? 'Down' : 'Normal';
+    }
+  }
+
+  // EVM (Arbitrum) row — only visible when EVM wallet connected
+  const evmRow = document.getElementById('evmRow');
+  evmRow.style.display = W.evm ? '' : 'none';
+  if (W.evm) {
+    const evmD = document.getElementById('evmDot'), evmB = document.getElementById('evmBadge');
+    if (S.net === 'down') {
+      evmD.className = 'row-dot gray'; evmB.className = 'badge gray'; evmB.textContent = 'Unknown';
+    } else {
+      const c = S.evm === 'down' ? 'down' : 'normal';
+      evmD.className = 'row-dot ' + dc[c] + (c !== 'normal' ? ' anim' : '');
+      evmB.className = 'badge ' + dc[c]; evmB.textContent = c === 'down' ? 'Down' : 'Normal';
+    }
   }
 
   // panel footer
@@ -325,6 +344,12 @@ function set(chain, val, btn) {
   S[chain] = val;
   document.querySelectorAll(`[data-group="${chain}"]`).forEach(b => b.classList.remove('on'));
   btn.classList.add('on');
+  update();
+}
+
+function toggleWallet(chain, btn) {
+  W[chain] = !W[chain];
+  btn.classList.toggle('on', W[chain]);
   update();
 }
 
